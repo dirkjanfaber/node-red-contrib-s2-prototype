@@ -1074,6 +1074,25 @@ describe('s2-resource - Control type: FRBC', () => {
     expect(mockDbusTransport.setMeasurementValues).not.toHaveBeenCalled()
   })
 
+  it('sends topic PowerMeasurement over D-Bus in the shapes built-in OMBC takes, and sets it on D-Bus', () => {
+    const { node, handlers } = setupNode({ transport: 'dbus', controlType: 'frbc', controlTypes: 'FILL_RATE_BASED_CONTROL', frbcSystemDescription: batterySystemDescription() })
+    mockDbusTransport.emit('connect', 'dbus-cem-1', 300)
+    mockDbusTransport.emit('message', 'dbus-cem-1', serialize({ message_type: MessageType.HANDSHAKE_RESPONSE, message_id: 'hr1', selected_protocol_version: '0.0.2-beta' }))
+    mockDbusTransport.emit('message', 'dbus-cem-1', serialize({ message_type: MessageType.SELECT_CONTROL_TYPE, message_id: 'sct1', control_type: 'FILL_RATE_BASED_CONTROL' }))
+    const done = jest.fn()
+
+    handlers.input({ topic: 'PowerMeasurement', payload: { values: [{ commodity_quantity: 'ELECTRIC.POWER.3_PHASE_SYMMETRIC', value: 1500 }] } }, jest.fn(), done)
+    handlers.input({ topic: 'PowerMeasurement', payload: { values: 1200 } }, jest.fn(), jest.fn())
+
+    expect(done).toHaveBeenCalledWith()
+    expect(node.warn).not.toHaveBeenCalled()
+    const sent = (mockDbusTransport.send as jest.Mock).mock.calls
+      .map((call: unknown[]) => JSON.parse(call[0] as string) as { message_type: string, values?: unknown })
+      .filter(m => m.message_type === MessageType.POWER_MEASUREMENT)
+    expect(sent.map(m => m.values)).toEqual([1500, 1200].map(value => [{ commodity_quantity: 'ELECTRIC.POWER.3_PHASE_SYMMETRIC', value }]))
+    expect((mockDbusTransport.setMeasurementValues as jest.Mock).mock.calls.map((call: unknown[]) => (call[0] as Record<string, number>)['Ac/Power'])).toEqual([1500, 1200])
+  })
+
   it('still caches a power reading for D-Bus', () => {
     const { handlers } = setupFrbc({ transport: 'dbus' })
 

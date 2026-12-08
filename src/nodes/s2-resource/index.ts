@@ -568,8 +568,8 @@ export = function (RED: NodeRedApp): void {
       const relayedElsewhere = isPowerMeasurementCommand || isOmbcPowerMeasurement
 
       if (!isModeConfirmation && !isFrbcFlowInput && measurementCache && payloadObj && (!hasCommand || isPowerMeasurementCommand)) {
-        // command: 'PowerMeasurement' carries native S2 values (PowerMeasurementValue[]), the same
-        // shape PowerMeasurementCache accepts as `commodityPower`, not its `values` convenience shape.
+        // command: 'PowerMeasurement' carries native S2 values (PowerMeasurementValue[]) only: as
+        // `commodityPower`, the cache does not read a malformed one as the friendly `values` shape.
         const cacheInput = isPowerMeasurementCommand
           ? { commodityPower: (routedPayload as { values?: unknown }).values }
           : payloadObj
