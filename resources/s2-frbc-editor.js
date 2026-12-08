@@ -185,6 +185,8 @@ window.__s2FrbcEditor = window.__s2FrbcEditor || (function () {
       if (!(isNumber(mode.from) && isNumber(mode.to))) problems.push(label + ': enter its power range')
       else if (mode.from > mode.to) problems.push(label + ': enter a power range that starts at or below its end')
     })
+    if (form.minOn < 0) problems.push('Min. on time: enter 0 or more')
+    if (form.minOff < 0) problems.push('Min. off time: enter 0 or more')
     return problems
   }
 

@@ -654,20 +654,44 @@ describe('FRBCController - stored state after a configuration change', () => {
   })
 })
 
+describe('FRBCController - PowerMeasurement', () => {
+  it('sends a reading to the CEM with FRBC selected, in the shapes s2-ombc accepts', () => {
+    const { input, select, commands, warnings } = setup()
+    select('cem-1')
+    commands.length = 0
+    input({ topic: 'PowerMeasurement', payload: { values: 1500 } })
+    input({ topic: 'PowerMeasurement', payload: { values: [100, 200, 300] } })
+    input({ topic: 'PowerMeasurement', payload: { commodityPower: [{ commodity_quantity: 'ELECTRIC.POWER.L1', value: 3000 }] } })
+    expect(commands).toEqual([
+      { command: 'PowerMeasurement', cemId: 'cem-1', values: [{ commodity_quantity: SYM, value: 1500 }] },
+      { command: 'PowerMeasurement', cemId: 'cem-1', values: [100, 200, 300].map((value, i) => ({ commodity_quantity: `ELECTRIC.POWER.L${i + 1}`, value })) },
+      { command: 'PowerMeasurement', cemId: 'cem-1', values: [{ commodity_quantity: 'ELECTRIC.POWER.L1', value: 3000 }] }
+    ])
+    expect(warnings).toEqual([])
+  })
+
+  it('drops a reading while no CEM has FRBC selected, and rejects one it cannot read', () => {
+    const { input, commands } = setup()
+    expect(input({ topic: 'PowerMeasurement', payload: { values: 1500 } })).toHaveBeenCalledWith()
+    expect(input({ topic: 'PowerMeasurement', payload: { values: 'high' } })).toHaveBeenCalledWith(new Error('PowerMeasurement values do not match the configured S2 measurement shape'))
+    expect(commands).toEqual([])
+  })
+})
+
 describe('FRBCController - unrecognised input', () => {
   it('warns about an ActuatorInstruction wired back without changing its topic', () => {
     const { input, commands, warnings } = setup()
     const done = input({ topic: 'ActuatorInstruction', payload: { actuatorId: 'hp', operationModeId: 'hp-on' } })
     expect(done).toHaveBeenCalledWith()
     expect(commands).toEqual([])
-    expect(warnings).toEqual(['Ignored input with msg.topic "ActuatorInstruction": expected one of StorageStatus, ActuatorConfirmation, UsageForecast, FillLevelTargetProfile, TimerStatus - to confirm an instruction, send its payload with msg.topic "ActuatorConfirmation"'])
+    expect(warnings).toEqual(['Ignored input with msg.topic "ActuatorInstruction": expected one of StorageStatus, ActuatorConfirmation, UsageForecast, FillLevelTargetProfile, TimerStatus, PowerMeasurement - to confirm an instruction, send its payload with msg.topic "ActuatorConfirmation"'])
   })
 
   it('warns about input without a topic, but not about other S2 messages from s2-rm', () => {
     const { input, warnings } = setup()
     input({ payload: { fillLevel: 3 } })
     input({ cemId: 'cem-1', topic: 'ReceptionStatus', payload: { message_type: 'ReceptionStatus', subject_message_id: 'x', status: 'OK' } })
-    expect(warnings).toEqual(['Ignored input with msg.topic (none): expected one of StorageStatus, ActuatorConfirmation, UsageForecast, FillLevelTargetProfile, TimerStatus'])
+    expect(warnings).toEqual(['Ignored input with msg.topic (none): expected one of StorageStatus, ActuatorConfirmation, UsageForecast, FillLevelTargetProfile, TimerStatus, PowerMeasurement'])
   })
 })
 

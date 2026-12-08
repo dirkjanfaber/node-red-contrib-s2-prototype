@@ -1052,6 +1052,17 @@ describe('s2-resource - Control type: FRBC', () => {
     expect(toCemOfType(MessageType.FRBC_ACTUATOR_STATUS)).toEqual([])
   })
 
+  it('sends topic PowerMeasurement to the CEM, as built-in OMBC does', () => {
+    const { node, handlers, toCemOfType } = setupFrbc()
+    const done = jest.fn()
+
+    handlers.input({ topic: 'PowerMeasurement', payload: { values: 1500 } }, jest.fn(), done)
+
+    expect(done).toHaveBeenCalledWith()
+    expect(node.warn).not.toHaveBeenCalled()
+    expect(toCemOfType(MessageType.POWER_MEASUREMENT).map(m => m.values)).toEqual([[{ commodity_quantity: 'ELECTRIC.POWER.3_PHASE_SYMMETRIC', value: 1500 }]])
+  })
+
   it('routes an ActuatorInstruction payload wired back as confirmation to FRBC, not to the D-Bus power measurement', () => {
     const { handlers } = setupFrbc({ transport: 'dbus' })
 

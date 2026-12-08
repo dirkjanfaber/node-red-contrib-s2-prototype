@@ -15,6 +15,7 @@ import {
   makeFRBCSystemDescription,
   makeFRBCUsageForecast
 } from './messages'
+import { OMBCController } from './ombc-controller'
 import { validateS2Message } from './schema-validation'
 
 type NumberRange = { start_of_range: number, end_of_range: number }
@@ -797,6 +798,18 @@ export class FRBCController {
       return
     }
 
+    if (topic === 'PowerMeasurement') {
+      try {
+        const values = OMBCController.toPowerMeasurementValues(payload, undefined, this.opts.onWarn)
+        for (const cemId of this.targetCemIds(msg.cemId)) this.opts.onSendCommand({ payload: { command: 'PowerMeasurement', cemId, values } })
+      } catch (err) {
+        done(err as Error)
+        return
+      }
+      done()
+      return
+    }
+
     if (topic && FLOW_TOPICS.includes(topic)) {
       try {
         const targets = (): string[] => this.targetCemIds(msg.cemId)
@@ -825,7 +838,7 @@ export class FRBCController {
       case undefined:
         // Not an S2 message from s2-rm and not one of the flow topics - most likely a topic typo,
         // or an ActuatorInstruction wired back without setting msg.topic to ActuatorConfirmation.
-        this.opts.onWarn(`Ignored input with msg.topic ${topic === undefined ? '(none)' : `"${String(topic)}"`}: expected one of ${FLOW_TOPICS.join(', ')}${topic === 'ActuatorInstruction' ? ' - to confirm an instruction, send its payload with msg.topic "ActuatorConfirmation"' : ''}`)
+        this.opts.onWarn(`Ignored input with msg.topic ${topic === undefined ? '(none)' : `"${String(topic)}"`}: expected one of ${FLOW_TOPICS.join(', ')}, PowerMeasurement${topic === 'ActuatorInstruction' ? ' - to confirm an instruction, send its payload with msg.topic "ActuatorConfirmation"' : ''}`)
         break
       default:
         // Other control types' instructions and other CEM messages: not ours, ignore silently.

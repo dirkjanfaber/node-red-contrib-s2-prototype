@@ -90,6 +90,11 @@ describe('s2-resource Friendly FRBC form - presets', () => {
     battery.modes[0] = { ...battery.modes[0], from: 4000, to: 500 }
     expect(editor.formProblems(battery)).toEqual(['Charge: enter a power range that starts at or below its end'])
   })
+
+  it('rejects a negative minimum on or off time', () => {
+    const heatpump = { ...filledIn('heatpump', 300, 1500, 3.5), minOn: -5, minOff: -1 }
+    expect(editor.formProblems(heatpump)).toEqual(['Min. on time: enter 0 or more', 'Min. off time: enter 0 or more'])
+  })
 })
 
 describe('s2-resource Friendly FRBC form - fill rate from power', () => {
