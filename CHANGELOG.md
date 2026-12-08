@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+
+- `s2-cem-sim`: a CEM simulator, to test a resource manager flow without a real CEM. Point an `s2-cem-config` at `ws://127.0.0.1:<port>/`. It selects OMBC, FRBC or PEBC, sends instructions on input, and outputs every S2 message it receives and sends. WebSocket only, so not for `s2-dbus`. New example: `cem-simulator-quickstart`. (#127)
+
 ### Fixed
 
 - `s2-rm` and `s2-resource` accepted a `RevokeObject` whose `object_type` named another control type than the open instruction with that ID. A queued instruction was then revoked anyway, and one already passed on to the flow got OK without a `REVOKED`. They now answer such a revoke with `PERMANENT_ERROR`. (#123)
