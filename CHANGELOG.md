@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+
+- S2 Connect pairing for `s2-resource` and `s2-websocket`. Set `Connection: S2 Connect` and the CEM's pairing URL in `s2-cem-config`, then pair a resource with the pairing code the CEM shows. Each session then starts with S2 Connect's session initiation and no Handshake. The pairing survives a restart. (#131)
+
 ### Fixed
 
 - `s2-rm` and `s2-resource` accepted a `RevokeObject` whose `object_type` named another control type than the open instruction with that ID. A queued instruction was then revoked anyway, and one already passed on to the flow got OK without a `REVOKED`. They now answer such a revoke with `PERMANENT_ERROR`. (#123)
