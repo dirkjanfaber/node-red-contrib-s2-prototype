@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Added
 
 - `s2-cem-sim`: a CEM simulator, to test a resource manager flow without a real CEM. Point an `s2-cem-config` at `ws://127.0.0.1:<port>/`. It selects OMBC, FRBC or PEBC, sends instructions on input, and outputs every S2 message it receives and sends. WebSocket only, so not for `s2-dbus`. New example: `cem-simulator-quickstart`. (#127)
+- Examples with node-red-contrib-victron, each against `s2-cem-sim`: `victron-ess-battery-frbc` (an ESS battery as FRBC, on the Multi's AC power setpoint), `victron-evcs-ombc` (an EV Charging Station as OMBC) and `victron-ess-grid-pebc` (a PEBC envelope on the ESS grid setpoint and feed-in limit). They need a GX device or the Venus OS container. (#130)
 
 ### Fixed
 
