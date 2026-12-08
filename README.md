@@ -90,6 +90,7 @@ Import any of these from the Node-RED palette manager's "Import Examples" menu (
 | `opportunity-loads-sg-ready-ombc` | Models an SG-Ready-style heat pump/load as an OMBC resource, driven by a real Venus OS relay state instead of a fake trigger. |
 | `opportunity-loads-mypv-ac-thor` | Drives a real My-PV AC-Thor 9s over its HTTP control API as an OMBC resource via **s2-resource**'s built-in D-Bus transport, reporting back its own instructed power as the measurement (see [Faking a measurement from an OMBC instruction](#faking-a-measurement-from-an-ombc-instruction)). |
 | `cem-simulator-quickstart` | The boiler of `s2-resource-quickstart` connected to **s2-cem-sim** instead of a real CEM, with inject nodes that send OMBC instructions and a Debug node that shows all S2 traffic. |
+| `cem-simulator-price-replay` | **s2-cem-sim** replays a day of hourly prices in 6 minutes to an OMBC boiler and an FRBC heat pump: on when cheap, off when expensive. |
 | `pebc-instruction-tester` | A standalone tester (no S2 nodes involved) that POSTs `PEBC.Instruction` bodies to a real CEM's REST API, which passes them on to the resource manager. To test **s2-pebc** without a CEM, use **s2-cem-sim**. |
 
 ## One resource ID per resource

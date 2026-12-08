@@ -11,6 +11,7 @@ import {
   parse
 } from './messages'
 import { validateS2Message } from './schema-validation'
+import { replayPrices, priceInstructions } from './price-replay'
 
 // Loaded on start rather than at module level, so registering the S2 nodes at Node-RED startup
 // doesn't load ws for the (many) installs whose flows have no S2 nodes.
@@ -31,6 +32,12 @@ const INSTRUCTION_TYPES: Record<string, string> = {
 // Element duration of a PEBC instruction that gives none: one 15-minute market period.
 const DEFAULT_PEBC_DURATION_MS = 15 * 60 * 1000
 
+// The control types a price replay instructs, with the system description it instructs by.
+const SYSTEM_DESCRIPTION_TYPES: Record<string, string> = {
+  [ControlType.OMBC]: MessageType.OMBC_SYSTEM_DESCRIPTION,
+  [ControlType.FRBC]: MessageType.FRBC_SYSTEM_DESCRIPTION
+}
+
 export interface CemSimulatorLogEntry {
   direction: 'received' | 'sent'
   /** Unknown until the resource manager sent its ResourceManagerDetails. */
@@ -43,6 +50,8 @@ export interface S2CemSimulatorOptions {
   port: number
   /** 'auto' selects the first control type the resource manager offers that the simulator can instruct. */
   controlType?: string
+  /** How many times faster than real time a price profile replays; default 1. */
+  speed?: number
   onMessage?: (entry: CemSimulatorLogEntry) => void
   onConnectionCount?: (count: number) => void
   onWarn?: (msg: string) => void
@@ -54,6 +63,10 @@ interface RmConnection {
   resourceId: string | undefined
   selectedControlType: string
   powerConstraints: S2IncomingMessage | undefined
+  /** The last OMBC or FRBC system description, which a price replay instructs by. */
+  systemDescription: S2IncomingMessage | undefined
+  /** FRBC, from the last FRBC.StorageStatus. */
+  fillLevel: number | undefined
 }
 
 /**
@@ -63,6 +76,7 @@ interface RmConnection {
  */
 export class S2CemSimulator {
   private readonly _controlType: string
+  private readonly _speed: number
   private readonly _onMessage: (entry: CemSimulatorLogEntry) => void
   private readonly _onConnectionCount: (count: number) => void
   private readonly _onWarn: (msg: string) => void
@@ -70,10 +84,14 @@ export class S2CemSimulator {
   private readonly _rms = new Set<RmConnection>()
   private _port: number
   private _wss: WebSocketServer | null = null
+  private _stopReplay = (): void => {}
+  /** Whether the price of the replay is cheap; undefined until a replay starts. */
+  private _cheap: boolean | undefined
 
-  constructor ({ port, controlType = 'auto', onMessage, onConnectionCount, onWarn, onError }: S2CemSimulatorOptions) {
+  constructor ({ port, controlType = 'auto', speed = 1, onMessage, onConnectionCount, onWarn, onError }: S2CemSimulatorOptions) {
     this._port = port
     this._controlType = controlType
+    this._speed = speed
     this._onMessage = onMessage || (() => {})
     this._onConnectionCount = onConnectionCount || (() => {})
     this._onWarn = onWarn || ((msg) => console.warn(msg))
@@ -97,8 +115,10 @@ export class S2CemSimulator {
     })
   }
 
-  /** Drops every resource manager connection and stops listening. */
+  /** Stops the price replay, drops every resource manager connection and stops listening. */
   stop (): Promise<void> {
+    this._stopReplay()
+    this._cheap = undefined
     const wss = this._wss
     if (!wss) return Promise.resolve()
     this._wss = null
@@ -112,6 +132,7 @@ export class S2CemSimulator {
    * Carries out a command from the node's input, by its msg.topic:
    *   SelectControlType  { controlType }
    *   Instruction        { executionTime?, abnormalCondition?, ...fields of the selected control type }
+   *   PriceProfile       { prices: [{ start, price }] }, replayed to every OMBC and FRBC resource manager
    * resourceId may be left out while one resource manager is connected. Throws if the command
    * can't be carried out, or would send a message that fails the S2 schema.
    */
@@ -125,8 +146,14 @@ export class S2CemSimulator {
         this._send(rm, this._instruction(rm, payload))
         break
       }
+      case 'PriceProfile': {
+        const stopReplay = replayPrices(payload.prices, this._speed, (cheap) => this._followPrice(cheap))
+        this._stopReplay()
+        this._stopReplay = stopReplay
+        break
+      }
       default:
-        throw new Error(`Unknown topic ${String(command)}: use SelectControlType or Instruction`)
+        throw new Error(`Unknown topic ${String(command)}: use SelectControlType, Instruction or PriceProfile`)
     }
   }
 
@@ -137,7 +164,9 @@ export class S2CemSimulator {
       ws,
       resourceId: undefined,
       selectedControlType: ControlType.NO_SELECTION,
-      powerConstraints: undefined
+      powerConstraints: undefined,
+      systemDescription: undefined,
+      fillLevel: undefined
     }
     this._rms.add(rm)
     this._onConnectionCount(this._rms.size)
@@ -180,6 +209,14 @@ export class S2CemSimulator {
       case MessageType.PEBC_POWER_CONSTRAINTS:
         rm.powerConstraints = msg
         break
+      case MessageType.OMBC_SYSTEM_DESCRIPTION:
+      case MessageType.FRBC_SYSTEM_DESCRIPTION:
+        rm.systemDescription = msg
+        this._instructByPrice(rm)
+        break
+      case MessageType.FRBC_STORAGE_STATUS:
+        rm.fillLevel = msg.present_fill_level as number
+        break
     }
   }
 
@@ -203,6 +240,26 @@ export class S2CemSimulator {
     rm.selectedControlType = controlType
     // A PEBC instruction refers to the constraints the resource manager sends after this selection
     rm.powerConstraints = undefined
+  }
+
+  private _followPrice (cheap: boolean): void {
+    if (cheap === this._cheap) return
+    this._cheap = cheap
+    for (const rm of this._rms) {
+      try {
+        this._instructByPrice(rm)
+      } catch (err) {
+        this._onError(err as Error)
+      }
+    }
+  }
+
+  private _instructByPrice (rm: RmConnection): void {
+    // A description of another control type than the selected one is stale
+    if (this._cheap === undefined || rm.systemDescription?.message_type !== SYSTEM_DESCRIPTION_TYPES[rm.selectedControlType]) return
+    for (const input of priceInstructions(rm.systemDescription, rm.fillLevel, this._cheap)) {
+      this._send(rm, this._instruction(rm, input))
+    }
   }
 
   private _instruction (rm: RmConnection, input: Record<string, unknown>): object {

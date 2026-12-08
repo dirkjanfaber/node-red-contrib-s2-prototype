@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Added
 
 - `s2-cem-sim`: a CEM simulator, to test a resource manager flow without a real CEM. Point an `s2-cem-config` at `ws://127.0.0.1:<port>/`. It selects OMBC, FRBC or PEBC, sends instructions on input, and outputs every S2 message it receives and sends. WebSocket only, so not for `s2-dbus`. New example: `cem-simulator-quickstart`. (#127)
+- `s2-cem-sim`: a `PriceProfile` input replays a day-ahead price profile. At each price, OMBC and FRBC resources get the mode that consumes the most electric power when cheap and the least when expensive. **Speed** replays a day in minutes. New example: `cem-simulator-price-replay`. (#129)
 
 ### Fixed
 

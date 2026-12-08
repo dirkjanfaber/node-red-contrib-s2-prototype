@@ -4,6 +4,7 @@ import { S2CemSimulator } from '../../lib/s2/cem-simulator'
 interface S2CemSimConfig extends NodeConfig {
   port: number
   controlType: string
+  speed: number
 }
 
 /**
@@ -15,6 +16,7 @@ interface S2CemSimConfig extends NodeConfig {
  * Input ({ topic, payload, resourceId? }):
  *   SelectControlType  { controlType }
  *   Instruction        { executionTime?, abnormalCondition?, ...fields of the selected control type }
+ *   PriceProfile       { prices: [{ start, price }] }
  *
  * Output - every S2 message the simulator receives or sends:
  *   { topic: <message_type>, payload: <S2 message>, direction: 'received' | 'sent', resourceId }
@@ -31,6 +33,7 @@ export = function (RED: NodeRedApp): void {
     const simulator = new S2CemSimulator({
       port: Number(config.port),
       controlType: config.controlType,
+      speed: Number(config.speed) > 0 ? Number(config.speed) : 1,
       onMessage: ({ direction, resourceId, message }) => {
         node.send({ topic: message.message_type, payload: message, direction, resourceId })
       },
